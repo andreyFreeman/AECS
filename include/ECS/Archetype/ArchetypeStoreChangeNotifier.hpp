@@ -6,10 +6,6 @@
 
 #include <functional>
 #include <vector>
-#include <utility>
-#include <algorithm>
-#include <future>
-#include <memory>
 #include "Archetype.hpp"
 
 namespace ECS {
@@ -25,29 +21,31 @@ namespace ECS {
 
         CallbackId subscribeToAdd(const ArchetypeCallback &callback) {
             CallbackId id = nextId++;
-            addEventSubscribers.emplace_back(id, callback);
+            addEventSubscribers.push_back({id, callback});
             return id;
         }
 
         CallbackId subscribeToUpdate(const ArchetypeCallback &callback) {
             CallbackId id = nextId++;
-            updateEventSubscribers.emplace_back(id, callback);
+            updateEventSubscribers.push_back({id, callback});
             return id;
         }
 
-        void unsubscribeFromAdd(CallbackId id) {
-            auto it = std::find_if(addEventSubscribers.begin(), addEventSubscribers.end(),
-                                   [id](const auto &pair) { return pair.id == id; });
-            if (it != addEventSubscribers.end()) {
-                addEventSubscribers.erase(it);
+        void unsubscribeFromAdd(const CallbackId id) {
+            for (auto& sub : addEventSubscribers) {
+                if (sub.id == id) {
+                    sub.callback = nullptr;
+                    break;
+                }
             }
         }
 
-        void unsubscribeFromUpdate(CallbackId id) {
-            auto it = std::find_if(updateEventSubscribers.begin(), updateEventSubscribers.end(),
-                                   [id](const auto &pair) { return pair.id == id; });
-            if (it != updateEventSubscribers.end()) {
-                updateEventSubscribers.erase(it);
+        void unsubscribeFromUpdate(const CallbackId id) {
+            for (auto& sub : updateEventSubscribers) {
+                if (sub.id == id) {
+                    sub.callback = nullptr;
+                    break;
+                }
             }
         }
 
@@ -62,19 +60,19 @@ namespace ECS {
         CallbackId nextId = 0;
 
         void notifyAdd(const Archetype *archetype) const {
-            // std::thread([this, archetype] {
-                for (const auto &subscriber: addEventSubscribers) {
-                    subscriber.callback(archetype);
+            for (size_t i = 0; i < addEventSubscribers.size(); ++i) {
+                if (addEventSubscribers[i].callback) {
+                    addEventSubscribers[i].callback(archetype);
                 }
-            // }).detach();
+            }
         }
 
         void notifyUpdate(const Archetype *archetype) const {
-            // std::thread([this, archetype] {
-                for (const auto &subscriber: updateEventSubscribers) {
-                    subscriber.callback(archetype);
+            for (size_t i = 0; i < updateEventSubscribers.size(); ++i) {
+                if (updateEventSubscribers[i].callback) {
+                    updateEventSubscribers[i].callback(archetype);
                 }
-            // }).detach();
+            }
         }
 
         friend class ArchetypeStore;
